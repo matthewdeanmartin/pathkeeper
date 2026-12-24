@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pathkeeper | Diagnose, back up and restore your PATH</title>
+    <meta
+      name="description"
+      content="Find duplicate directories, inspect broken PATH entries and preview a restore with Pathkeeper, a Python command-line tool with a GUI and interactive menu."
+    />
+    <link rel="canonical" href="https://matthewdeanmartin.github.io/pathkeeper/" />
+    <link rel="icon" href="mark.svg" />
+    <link rel="sitemap" type="application/xml" href="sitemap.xml" />
+    <meta property="og:title" content="Pathkeeper | Diagnose, back up and restore your PATH" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://matthewdeanmartin.github.io/pathkeeper/" />
+    <meta
+      property="og:description"
+      content="Find duplicate directories, inspect broken PATH entries and preview a restore with Pathkeeper, a Python command-line tool with a GUI and interactive menu."
+    />
+    <meta property="og:image" content="https://matthewdeanmartin.github.io/pathkeeper/preview.png" />
+    <meta property="og:image:alt" content="Pathkeeper | Diagnose, back up and restore your PATH" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "pathkeeper",
+        "url": "https://matthewdeanmartin.github.io/pathkeeper/",
+        "description": "Find duplicate directories, inspect broken PATH entries and preview a restore with Pathkeeper, a Python command-line tool with a GUI and interactive menu.",
+        "programmingLanguage": "Python",
+        "codeRepository": "https://github.com/matthewdeanmartin/pathkeeper",
+        "sameAs": "https://pypi.org/project/pathkeeper/",
+        "author": { "@type": "Person", "name": "Matthew Dean Martin" }
+      }
+    </script>
+    <link rel="stylesheet" href="homepage.css" />
+    <script>
+      const root = document.documentElement;
+      try {
+        for (const key of ["theme", "mode"])
+          root.dataset[key] = localStorage.getItem("pathkeeper:" + key) || "";
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <strong
+        ><svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 40 40"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M8 8h19a6 6 0 0 1 0 12H13a6 6 0 0 0 0 12h19 M27 27l5 5-5 5 M8 5a3 3 0 1 0 .01 0"
+          /></svg
+        >pathkeeper</strong
+      >
+      <nav aria-label="Project">
+        <a href="https://pathkeeper.readthedocs.io/en/latest/">Read the Docs</a
+        ><a href="https://github.com/matthewdeanmartin/pathkeeper">GitHub</a>
+      </nav>
+      <div hidden id="display">
+        <label
+          >Theme
+          <select id="theme">
+            <option value="default">Transit</option>
+            <option value="alt">Metro</option>
+          </select></label
+        >
+        <label
+          >Mode
+          <select id="mode">
+            <option value="auto">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select></label
+        >
+      </div>
+    </header>
+    <main id="main">
+      <section class="split">
+        <div>
+          <small>Pathkeeper / Python 3.12+</small>
+          <h1>Where did your <em>PATH</em> go?</h1>
+          <p>
+            An installer ran. Now your shell can’t find a command. Inspect the search order, see what
+            changed and preview a return to a saved PATH.
+          </p>
+          <pre><code>pipx install pathkeeper</code></pre>
+          <p>
+            Run <code>pathkeeper</code> for the menu or <code>pathkeeper gui</code> for the desktop app.
+          </p>
+        </div>
+        <figure>
+          <figcaption>Example PATH · search order</figcaption>
+          <ol>
+            <li>/usr/local/bin <b>First stop</b></li>
+            <li>/opt/old/bin <b>Missing</b></li>
+            <li>/usr/bin <b>Available</b></li>
+            <li>/usr/local/bin <b>Duplicate</b></li>
+          </ol>
+        </figure>
+      </section>
+      <h2>From backup to recovery</h2>
+      <div class="steps">
+        <section>
+          <small>01</small>
+          <h3>Before installing</h3>
+          <p>Save a snapshot while your commands still work.</p>
+          <pre><code>pathkeeper backup</code></pre>
+        </section>
+        <section>
+          <small>02</small>
+          <h3>After a failure</h3>
+          <p>Read an explanation for each check and compare with the latest backup.</p>
+          <pre><code>pathkeeper doctor --explain
+pathkeeper diff-current</code></pre>
+        </section>
+        <section>
+          <small>03</small>
+          <h3>Before restoring</h3>
+          <p>
+            List snapshots and substitute your chosen backup number for 2. The preview leaves PATH alone.
+          </p>
+          <pre><code>pathkeeper backups list
+pathkeeper restore 2 --dry-run</code></pre>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <a href="https://pypi.org/project/pathkeeper/">PyPI</a
+      ><a href="https://github.com/matthewdeanmartin/pathkeeper/tree/main/docs">Project notes</a
+      ><a href="https://github.com/matthewdeanmartin/pathkeeper">GitHub</a
+      ><a href="sitemap.xml">Sitemap</a>
+    </footer>
+    <script>
+      for (const key of ["theme", "mode"]) {
+        const input = document.getElementById(key);
+        if (root.dataset[key]) input.value = root.dataset[key];
+        input.onchange = () => {
+          root.dataset[key] = input.value;
+          try {
+            localStorage.setItem("pathkeeper:" + key, input.value);
+          } catch {}
+        };
+      }
+      document.getElementById("display").hidden = false;
+    </script>
+  </body>
+</html>
