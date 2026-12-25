@@ -1,5 +1,7 @@
 # pathkeeper
 
+[Product page](https://matthewdeanmartin.github.io/pathkeeper/)
+
 `pathkeeper` is a typed Python CLI for backing up, inspecting, diagnosing, restoring, and repairing the PATH environment
 variable. When a bad installer, shell tweak, or system tool mangles PATH, pathkeeper gives you a reliable way to
 recover.
