@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "tag": "v0.2.0",
+  "version": "0.2.0",
+  "base_sha": "0fcda0c2d2f4f5cff7c7aec1c4e9a6ce9c342202",
+  "component": "default",
+  "repository": "matthewdeanmartin/pathkeeper",
+  "release_id": null,
+  "tag_sha": "",
+  "changelog": "CHANGELOG.md",
+  "version_files": [
+    "pyproject.toml",
+    "pathkeeper/__about__.py",
+    "uv.lock"
+  ]
+}
