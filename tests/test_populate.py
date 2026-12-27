@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -111,3 +113,13 @@ def test_discover_tools_adds_missing_windows_baseline_paths(
         ("Baseline", "Standard commands", str(baseline[0])),
         ("Baseline", "Standard commands", str(baseline[2])),
     ]
+
+
+def test_version_probe_timeout_is_nonfatal() -> None:
+    from pathkeeper.core.executables import _version_from_which
+
+    with patch(
+        "pathkeeper.core.executables.subprocess.run",
+        side_effect=subprocess.TimeoutExpired("slow-tool", 3),
+    ):
+        assert _version_from_which("slow-tool") is None

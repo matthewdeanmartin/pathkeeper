@@ -6,6 +6,7 @@ import logging
 import tomllib
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
 from pathkeeper import __version__
@@ -16,7 +17,9 @@ from pathkeeper.core.backup import (
     backup_filename,
     create_backup,
     list_backups,
+    numbered_backup,
     prune_backups,
+    record_check,
     resolve_backup,
 )
 from pathkeeper.core.path_reader import read_snapshot
@@ -48,6 +51,16 @@ logger = logging.getLogger(__name__)
 
 # Module-level variable name override; set by run() before dispatching.
 _var_name: str = "PATH"
+
+
+def _backup_dir() -> Path:
+    if _var_name == "PATH":
+        return backups_home()
+    # Names may contain path separators or reserved device names.
+    import hashlib
+
+    key = hashlib.sha256(_var_name.encode("utf-8")).hexdigest()
+    return backups_home() / "variables" / key
 
 
 class _SystemWritableChecker(Protocol):
@@ -182,6 +195,9 @@ examples:
     backups_subparsers = backups_parser.add_subparsers(
         dest="backups_command", required=True
     )
+    backups_subparsers.add_parser(
+        "health", help="Check backup coverage and flag suspect snapshots."
+    )
     list_backups_parser = backups_subparsers.add_parser(
         "list", help="List available backups."
     )
@@ -199,7 +215,7 @@ examples:
 
     restore_parser = subparsers.add_parser("restore", help="Restore a backup.")
     restore_parser.add_argument(
-        "identifier", help="Backup file path or timestamp prefix."
+        "identifier", help="Backup number, file path or timestamp prefix."
     )
     restore_parser.add_argument(
         "--scope", default="all", choices=["system", "user", "all"]
@@ -650,19 +666,20 @@ def _backup_now(*, tag: str, note: str, quiet: bool, force: bool = False) -> int
     config = load_config()
     adapter = get_platform_adapter(config, _var_name)
     snapshot = read_snapshot(adapter)
-    backup_dir = backups_home()
+    backup_dir = _backup_dir()
     destination, all_records = create_backup(
         snapshot,
         backup_dir=backup_dir,
+        variable=_var_name,
         os_name=normalized_os_name(),
         tag=tag,
         note=note,
         force=force,
     )
-    if destination is None:
-        return 0
-    prune_backups(backup_dir, config, all_records)
-    if not quiet:
+    if destination is not None:
+        prune_backups(backup_dir, config, all_records)
+    record_check(backup_dir, tag)
+    if destination is not None and not quiet:
         print(t.ok(f"Created backup: {destination}"))
     return 0
 
@@ -672,10 +689,11 @@ def _backup_command(args: argparse.Namespace) -> int:
         config = load_config()
         adapter = get_platform_adapter(config, _var_name)
         snapshot = read_snapshot(adapter)
-        latest = _load_latest_backup(backups_home())
+        latest = _load_latest_backup(_backup_dir())
         if (
             not args.force
             and latest is not None
+            and latest.variable == _var_name
             and latest.snapshot == snapshot
             and latest.os_name == normalized_os_name()
         ):
@@ -687,9 +705,7 @@ def _backup_command(args: argparse.Namespace) -> int:
             return 0
         preview_name = backup_filename(datetime.now(UTC), args.tag)
         print(
-            t.dry_run(
-                f"Dry run: would create backup at {backups_home() / preview_name}"
-            )
+            t.dry_run(f"Dry run: would create backup at {_backup_dir() / preview_name}")
         )
         if args.note:
             print(t.dry_run(f"Note: {args.note}"))
@@ -703,7 +719,7 @@ def _format_backup_timestamp_utc(value: datetime) -> str:
 
 
 def _recent_backups(*, limit: int = 20) -> list[BackupRecord]:
-    return list_backups(backups_home())[:limit]
+    return list_backups(_backup_dir())[:limit]
 
 
 def _plain_table(headers: list[str], rows: list[list[str]]) -> str:
@@ -711,7 +727,10 @@ def _plain_table(headers: list[str], rows: list[list[str]]) -> str:
     cells = [[" ".join(cell.split()) for cell in row] for row in [headers, *rows]]
     widths = [max(len(cell) for cell in column) for column in zip(*cells, strict=True)]
     return "\n".join(
-        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip() for row in cells
+        "  ".join(
+            cell.ljust(width) for cell, width in zip(row, widths, strict=True)
+        ).rstrip()
+        for row in cells
     )
 
 
@@ -771,7 +790,7 @@ def _read_current_report(scope: Scope) -> tuple[PathSnapshot, DiagnosticReport]:
 
 
 def _print_interactive_startup_banner() -> None:
-    backup_dir = backups_home()
+    backup_dir = _backup_dir()
     backup_count = len(list_backups(backup_dir))
     _snapshot, report = _read_current_report(Scope.ALL)
     s = report.summary
@@ -795,17 +814,13 @@ def _print_interactive_startup_banner() -> None:
 
 
 def _select_backup(identifier: str | None) -> tuple[BackupRecord, list[BackupRecord]]:
-    records = list_backups(backups_home())
+    records = list_backups(_backup_dir())
     if not records:
         raise PathkeeperError("No backups available.")
     if identifier:
         if identifier.isdigit():
-            selection = int(identifier)
-            recent = records[:20]
-            if 1 <= selection <= len(recent):
-                return recent[selection - 1], records
-            raise PathkeeperError(f"Backup selection out of range: {identifier}")
-        return resolve_backup(identifier, backups_home()), records
+            return numbered_backup(identifier, records), records
+        return resolve_backup(identifier, _backup_dir()), records
     return records[0], records
 
 
@@ -963,12 +978,29 @@ def _restore(args: argparse.Namespace) -> int:
     config = load_config()
     adapter = get_platform_adapter(config, _var_name)
     current = read_snapshot(adapter)
-    target = resolve_backup(args.identifier, backups_home())
+    if args.identifier.isdigit():
+        target, _ = _select_backup(args.identifier)
+    else:
+        target = resolve_backup(args.identifier, _backup_dir())
+    if target.variable != _var_name:
+        raise PathkeeperError(
+            f"Cannot restore a {target.variable} backup into {_var_name}."
+        )
+    print(f"Selected backup: {target.source_file}")
     scope = _scope(args.scope)
-    before = current.entries_for_scope(scope)
-    after = target.snapshot.entries_for_scope(scope)
-    diff = compute_diff(before, after, normalized_os_name())
-    print(render_diff(diff))
+    for part in (Scope.SYSTEM, Scope.USER):
+        if scope not in (Scope.ALL, part):
+            continue
+        print(f"{part.value.title()} PATH:")
+        before = current.entries_for_scope(part)
+        after = target.snapshot.entries_for_scope(part)
+        print(render_diff(compute_diff(before, after, normalized_os_name())))
+        old_vars = current.env_vars_for_scope(part)
+        new_vars = target.snapshot.env_vars_for_scope(part)
+        for name in sorted(old_vars.keys() | new_vars.keys()):
+            if old_vars.get(name) != new_vars.get(name):
+                action = "Set" if name in new_vars else "Delete"
+                print(f"  {action} helper variable: {name}")
     if args.dry_run:
         return 0
     _preflight_write(current, target.snapshot, scope, adapter)
@@ -1043,6 +1075,8 @@ def _dedupe(args: argparse.Namespace) -> int:
         if args.dry_run:
             return 0
         updated = PathSnapshot(
+            system_env_vars=snapshot.system_env_vars,
+            user_env_vars=snapshot.user_env_vars,
             system_path=system_result.cleaned,
             user_path=user_result.cleaned,
             system_path_raw=join_path(system_result.cleaned, os_name),
@@ -1270,7 +1304,7 @@ def _repair_truncated(args: argparse.Namespace) -> int:
         snapshot=snapshot,
         scope=scope,
         os_name=os_name,
-        records=list_backups(backups_home()),
+        records=list_backups(_backup_dir()),
     )
     if not repairs:
         print("No likely truncated PATH entries were found.")
@@ -1685,17 +1719,14 @@ def _diff(args: argparse.Namespace) -> int:
 
     os_name = normalized_os_name()
     scope = _scope(args.scope)
-    records = list_backups(backups_home())
+    records = list_backups(_backup_dir())
     if not records:
         raise PathkeeperError("No backups available.")
 
     def _resolve(identifier: str) -> BackupRecord:
         if identifier.isdigit():
-            idx = int(identifier) - 1
-            if idx < 0 or idx >= len(records[:20]):
-                raise PathkeeperError(f"Backup number out of range: {identifier}")
-            return records[idx]
-        return resolve_backup(identifier, backups_home())
+            return numbered_backup(identifier, records)
+        return resolve_backup(identifier, _backup_dir())
 
     record_a = _resolve(args.backup_a)
     record_b = _resolve(args.backup_b)
@@ -1904,7 +1935,6 @@ def _shell_startup_already_present(text: str) -> bool:
 
 def _shell_startup(args: argparse.Namespace) -> int:
     import os as _os
-    from pathlib import Path as _Path
 
     if args.rc_file:
         shell_name = args.shell or "bash"
@@ -1912,7 +1942,7 @@ def _shell_startup(args: argparse.Namespace) -> int:
     else:
         shell_name, rc_file = _shell_startup_rc_for(args.shell)
 
-    rc_path = _Path(rc_file)
+    rc_path = Path(rc_file)
     existing_text = rc_path.read_text(encoding="utf-8") if rc_path.exists() else ""
     injection_line = _shell_startup_backup_line(shell_name)
 
@@ -2102,7 +2132,7 @@ def _interactive() -> int:
     def show_backup_handler(_args: argparse.Namespace) -> int:
         return _show_backup(parser.parse_args(["backups", "show"]))
 
-    backups = list_backups(backups_home())
+    backups = list_backups(_backup_dir())
     if backups and backups[0].source_file is not None:
         restore_namespace = parser.parse_args(["restore", backups[0].source_file.name])
         restore_handler = _restore
@@ -2243,6 +2273,8 @@ def run(argv: Sequence[str] | None = None) -> int:
     _configure_logging(args.log_level)
     _init_theme(args)
     if args.command == "gui" or getattr(args, "gui", False):
+        if _var_name != "PATH":
+            raise PathkeeperError("The GUI only supports PATH.")
         from pathkeeper.gui.app import launch_gui
 
         # Default GUI logging to INFO so background errors are visible.
@@ -2262,6 +2294,12 @@ def run(argv: Sequence[str] | None = None) -> int:
     if args.command == "backup":
         return _backup_command(args)
     if args.command == "backups":
+        if args.backups_command == "health":
+            from pathkeeper.core.backup import backup_health
+
+            report, healthy = backup_health(_backup_dir(), is_path=_var_name == "PATH")
+            print(report)
+            return 0 if healthy else 1
         if args.backups_command == "list":
             return _list_backup_records(args)
         if args.backups_command == "show":

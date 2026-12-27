@@ -2,11 +2,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pathkeeper.core.diagnostics import canonicalize_entry, expand_entry
+from pathkeeper.core.diagnostics import (
+    WINDOWS_VAR_PATTERN,
+    canonicalize_entry,
+    expand_entry,
+)
 from pathkeeper.models import CleanupResult
 
 
 def _is_valid_directory(entry: str, os_name: str) -> bool:
+    # A standalone helper can expand to a list, or be absent in this process.
+    # Probing that whole string as one directory would break split-long paths.
+    if os_name == "windows" and WINDOWS_VAR_PATTERN.fullmatch(entry.strip()):
+        return True
     expanded = expand_entry(entry, os_name)
     return Path(expanded).is_dir()
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import tomllib
 from dataclasses import asdict, dataclass, field
@@ -57,7 +58,8 @@ class AppConfig:
 
 
 def app_home() -> Path:
-    return Path.home() / APP_DIR_NAME
+    override = os.environ.get("PATHKEEPER_HOME")
+    return Path(override).expanduser() if override else Path.home() / APP_DIR_NAME
 
 
 def backups_home() -> Path:

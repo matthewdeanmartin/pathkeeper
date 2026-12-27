@@ -16,7 +16,9 @@ from pathkeeper.config import backups_home, load_config
 from pathkeeper.core.backup import (
     create_backup,
     list_backups,
+    numbered_backup,
     prune_backups,
+    record_check,
     resolve_backup,
 )
 from pathkeeper.core.path_reader import read_snapshot
@@ -90,11 +92,7 @@ def select_backup(
         raise PathkeeperError("No backups available.")
     if identifier:
         if identifier.isdigit():
-            selection = int(identifier)
-            recent = records[:20]
-            if 1 <= selection <= len(recent):
-                return recent[selection - 1], records
-            raise PathkeeperError(f"Backup selection out of range: {identifier}")
+            return numbered_backup(identifier, records), records
         return resolve_backup(identifier, backups_home()), records
     return records[0], records
 
@@ -113,9 +111,9 @@ def backup_now(*, tag: str, note: str, force: bool = False) -> Path | None:
         note=note,
         force=force,
     )
-    if destination is None:
-        return None
-    prune_backups(backup_dir, config, all_records)
+    if destination is not None:
+        prune_backups(backup_dir, config, all_records)
+    record_check(backup_dir, tag)
     return destination
 
 

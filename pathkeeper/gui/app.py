@@ -1135,6 +1135,8 @@ class BackupPanel(_BasePanel):
 
         snapshot, adapter, os_name = get_snapshot_and_adapter()
         rec, _ = select_backup(identifier)
+        if rec.variable != "PATH":
+            raise ValueError("Only PATH backups can be restored in the GUI.")
         backup_now(tag="pre-restore", note=f"Before restore {identifier}")
         write_changed_snapshot(adapter, snapshot, rec.snapshot, Scope.ALL)
         diff = compute_diff(
@@ -1525,8 +1527,16 @@ class DedupePanel(_BasePanel):
         backup_now(tag="pre-dedupe", note="Before GUI dedupe")
         if scope is Scope.ALL:
             sys_res = dedupe_entries(snapshot.system_path, os_name)
-            usr_res = dedupe_entries(snapshot.user_path, os_name)
+            from pathkeeper.core.diagnostics import canonicalize_entry
+
+            usr_res = dedupe_entries(
+                snapshot.user_path,
+                os_name,
+                pre_seen={canonicalize_entry(e, os_name) for e in sys_res.cleaned},
+            )
             updated = PathSnapshot(
+                system_env_vars=snapshot.system_env_vars,
+                user_env_vars=snapshot.user_env_vars,
                 system_path=sys_res.cleaned,
                 user_path=usr_res.cleaned,
                 system_path_raw=join_path(sys_res.cleaned, os_name),

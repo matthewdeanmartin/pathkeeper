@@ -6,7 +6,6 @@ import os
 import re
 import subprocess  # nosec B404
 from pathlib import Path
-from subprocess import CalledProcessError  # nosec B404
 
 # Extensions that are executable on Windows (checked case-insensitively)
 _WIN_EXEC_EXTS: frozenset[str] = frozenset({".exe", ".cmd", ".bat", ".com", ".ps1"})
@@ -66,6 +65,7 @@ def _version_from_which(executable: str) -> tuple[int, ...] | None:
             [executable, "--version"],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             timeout=3,
             check=True,
         )
@@ -75,6 +75,6 @@ def _version_from_which(executable: str) -> tuple[int, ...] | None:
         if match:
             parts = tuple(int(g) for g in match.groups() if g is not None)
             return parts
-    except (CalledProcessError, FileNotFoundError, OSError):
+    except (subprocess.SubprocessError, OSError, UnicodeDecodeError):
         return None
     return None

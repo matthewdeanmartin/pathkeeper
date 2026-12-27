@@ -112,10 +112,12 @@ class BackupRecord:
     system_env_vars: dict[str, str] = field(default_factory=dict)
     user_env_vars: dict[str, str] = field(default_factory=dict)
     source_file: Path | None = None
+    variable: str = "PATH"
 
     def to_dict(self) -> dict[str, object]:
         return {
             "version": self.version,
+            "variable": self.variable,
             "timestamp": self.timestamp.isoformat().replace("+00:00", "Z"),
             "hostname": self.hostname,
             "os": self.os_name,

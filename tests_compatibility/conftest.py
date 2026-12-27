@@ -129,6 +129,8 @@ def runner(pk_cmd: list[str], pk_home: Path):
         timeout: int = 30,
     ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
+        # Keep a regression in PATHKEEPER_HOME handling away from real backups.
+        env["USERPROFILE"] = env["HOME"] = str(pk_home.parent)
         env["PATHKEEPER_HOME"] = str(pk_home)
         env["NO_COLOR"] = "1"  # suppress ANSI in output
         env["TERM"] = "dumb"
@@ -141,7 +143,6 @@ def runner(pk_cmd: list[str], pk_home: Path):
             capture_output=True,
             text=True,
             encoding="utf-8",
-            errors="replace",
             env=env,
             input=input_text,
             timeout=timeout,

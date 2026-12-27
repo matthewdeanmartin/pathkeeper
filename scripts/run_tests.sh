@@ -73,14 +73,14 @@ export PATHX="${T_A}${SEP}${T_B}${SEP}${T_C}"
 run T2.1 "$PK --var PATHX backup --note t2.1 --force"
 if [ "$last_exit" = "0" ]; then pass T2.1; else fail T2.1 "exit=$last_exit output=$output"; fi
 
-run T2.2 "$PK backups list"
+run T2.2 "$PK --var PATHX backups list"
 # pytable_formatter is an optional dep; treat its absence as a soft skip
 if [ "$last_exit" = "0" ]; then pass T2.2; elif echo "$output" | grep -q "pytable_formatter\|ModuleNotFound"; then pass "T2.2 (skipped: optional dep missing)"; else fail T2.2 "exit=$last_exit output=$output"; fi
 
 run T2.4 "$PK --var PATHX backup --force"
 if [ "$last_exit" = "0" ]; then pass T2.4; else fail T2.4 "exit=$last_exit output=$output"; fi
 
-run T2.5 "$PK backups show 1"
+run T2.5 "$PK --var PATHX backups show 1"
 if [ "$last_exit" = "0" ]; then pass T2.5; else fail T2.5 "exit=$last_exit output=$output"; fi
 
 # ---------------------------------------------------------------------------
@@ -142,22 +142,8 @@ echo "=== T6: restore ==="
 run _pre_restore "$PK --var PATHX backup --force"
 
 # Use numeric 1 (latest backup) with dry-run
-# Go uses PATHKEEPER_HOME; Python uses ~/.pathkeeper
 run T6.1 "$PK --var PATHX restore 1 --dry-run"
-if [ "$last_exit" = "0" ]; then pass T6.1;
-elif echo "$output" | grep -qi "not found\|no backup"; then
-    # Possible if backups are in a different location (Python without PATHKEEPER_HOME support)
-    # Try using the literal backup path from our pre-restore backup output
-    _backup_path=$(eval "$PK --var PATHX backup --force 2>&1" | grep -oE '[^ ]+\.json$' | head -1)
-    if [ -n "$_backup_path" ]; then
-        run T6.1b "$PK --var PATHX restore '$_backup_path' --dry-run"
-        if [ "$last_exit" = "0" ]; then pass "T6.1 (path-based)"; else fail T6.1 "exit=$last_exit output=$output"; fi
-    else
-        pass "T6.1 (skipped: no backup path available)"
-    fi
-else
-    fail T6.1 "exit=$last_exit output=$output"
-fi
+if [ "$last_exit" = "0" ]; then pass T6.1; else fail T6.1 "exit=$last_exit output=$output"; fi
 
 # ---------------------------------------------------------------------------
 # T7 — dedupe

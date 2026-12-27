@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from pathkeeper.config import AppConfig
-from pathkeeper.errors import BackupNotFoundError
+from pathkeeper.errors import BackupNotFoundError, PathkeeperError
 from pathkeeper.models import BackupRecord, PathSnapshot
 
 BACKUP_VERSION = 1
@@ -24,7 +24,12 @@ def _load_latest_backup(backup_dir: Path) -> BackupRecord | None:
     paths = _sorted_backup_paths(backup_dir)
     if not paths:
         return None
-    return load_backup(paths[0])
+    # A forced backup or pre-write backup can share a second with another tag.
+    newest_second = paths[0].name[:19]
+    return max(
+        (load_backup(p) for p in paths if p.name[:19] == newest_second),
+        key=lambda record: record.timestamp,
+    )
 
 
 def create_backup(
@@ -35,6 +40,7 @@ def create_backup(
     tag: str,
     note: str,
     force: bool = False,
+    variable: str = "PATH",
 ) -> tuple[Path | None, list[BackupRecord] | None]:
     """Create a backup and return (destination_path, loaded_records).
 
@@ -46,6 +52,7 @@ def create_backup(
     timestamp = datetime.now(UTC)
     record = BackupRecord(
         version=BACKUP_VERSION,
+        variable=variable,
         timestamp=timestamp,
         hostname=socket.gethostname(),
         os_name=os_name,
@@ -62,6 +69,7 @@ def create_backup(
     if (
         not force
         and latest is not None
+        and latest.variable == variable
         and latest.snapshot == snapshot
         and latest.os_name == os_name
     ):
@@ -87,6 +95,7 @@ def load_backup(path: Path) -> BackupRecord:
     timestamp = datetime.fromisoformat(str(payload["timestamp"]).replace("Z", "+00:00"))
     return BackupRecord(
         version=int(payload["version"]),
+        variable=str(payload.get("variable", "PATH")),
         timestamp=timestamp,
         hostname=str(payload["hostname"]),
         os_name=str(payload["os"]),
@@ -132,7 +141,19 @@ def _sorted_backup_paths(backup_dir: Path) -> list[Path]:
 def list_backups(backup_dir: Path) -> list[BackupRecord]:
     if not backup_dir.exists():
         return []
-    return [load_backup(path) for path in _sorted_backup_paths(backup_dir)]
+    return sorted(
+        (load_backup(path) for path in _sorted_backup_paths(backup_dir)),
+        key=lambda record: record.timestamp,
+        reverse=True,
+    )
+
+
+def numbered_backup(identifier: str, records: list[BackupRecord]) -> BackupRecord:
+    """Resolve the one-based number printed by backups list, including --limit."""
+    selection = int(identifier)
+    if 1 <= selection <= len(records):
+        return records[selection - 1]
+    raise PathkeeperError(f"Backup selection out of range: {identifier}")
 
 
 def resolve_backup(identifier: str, backup_dir: Path) -> BackupRecord:
@@ -180,3 +201,51 @@ def prune_backups(
             removed += 1
     if removed:
         logger.info("Pruned %s old backup(s).", removed)
+
+
+def record_check(backup_dir: Path, tag: str) -> None:
+    """Record successful checks even when no new snapshot was necessary."""
+    (backup_dir / ".last-check").touch()
+    if tag == "auto":
+        (backup_dir / ".last-auto-check").touch()
+
+
+def backup_health(backup_dir: Path, *, is_path: bool) -> tuple[str, bool]:
+    """Audit a history without allowing one broken file to hide the others."""
+    lines = [f"Backup directory: {backup_dir}"]
+    for marker, label in (
+        (".last-check", "Last successful check"),
+        (".last-auto-check", "Last automatic check"),
+    ):
+        try:
+            checked = datetime.fromtimestamp((backup_dir / marker).stat().st_mtime, UTC)
+            lines.append(f"{label}: {checked:%Y-%m-%d %H:%M:%S} UTC")
+        except FileNotFoundError:
+            lines.append(f"{label}: not recorded")
+
+    timestamps: list[datetime] = []
+    warnings = []
+    paths = _sorted_backup_paths(backup_dir)
+    for path in paths:
+        try:
+            record = load_backup(path)
+            if record.version != BACKUP_VERSION or record.timestamp.tzinfo is None:
+                raise ValueError("unsupported version or missing time zone")
+            timestamps.append(record.timestamp.astimezone(UTC))
+            if not record.system_path and not record.user_path:
+                warnings.append(f"{path.name}: empty snapshot")
+            elif is_path and record.os_name == "windows" and not record.system_path:
+                warnings.append(f"{path.name}: empty Windows system PATH")
+        except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:
+            warnings.append(f"{path.name}: unreadable ({type(error).__name__})")
+    lines.append(f"Readable snapshots: {len(timestamps)} of {len(paths)}")
+    if timestamps:
+        timestamps.sort()
+        lines.append(
+            f"Coverage: {timestamps[0]:%Y-%m-%d %H:%M:%S} to {timestamps[-1]:%Y-%m-%d %H:%M:%S} UTC"
+        )
+    else:
+        warnings.append("No readable snapshots")
+    lines.append(f"Warnings: {len(warnings)}")
+    lines.extend(warnings)
+    return "\n".join(lines), not warnings

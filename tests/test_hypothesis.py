@@ -7,6 +7,7 @@ through in-memory logic only.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import UTC, datetime
 from string import printable
 
@@ -239,23 +240,25 @@ def test_diff_identical_has_no_changes(entries: list[str], os_name: str) -> None
 
 
 @given(original=path_entries, updated=path_entries, os_name=OS_NAMES)
-def test_diff_added_not_in_original(
+def test_diff_added_counts_occurrences(
     original: list[str], updated: list[str], os_name: str
 ) -> None:
     diff = compute_diff(original, updated, os_name)
-    original_keys = {canonicalize_entry(e, os_name) for e in original}
-    for entry in diff.added:
-        assert canonicalize_entry(entry, os_name) not in original_keys
+    before = Counter(canonicalize_entry(e, os_name) for e in original)
+    after = Counter(canonicalize_entry(e, os_name) for e in updated)
+    actual = Counter(canonicalize_entry(e, os_name) for e in diff.added)
+    assert actual == after - before
 
 
 @given(original=path_entries, updated=path_entries, os_name=OS_NAMES)
-def test_diff_removed_not_in_updated(
+def test_diff_removed_counts_occurrences(
     original: list[str], updated: list[str], os_name: str
 ) -> None:
     diff = compute_diff(original, updated, os_name)
-    updated_keys = {canonicalize_entry(e, os_name) for e in updated}
-    for entry in diff.removed:
-        assert canonicalize_entry(entry, os_name) not in updated_keys
+    before = Counter(canonicalize_entry(e, os_name) for e in original)
+    after = Counter(canonicalize_entry(e, os_name) for e in updated)
+    actual = Counter(canonicalize_entry(e, os_name) for e in diff.removed)
+    assert actual == before - after
 
 
 @given(original=path_entries, updated=path_entries, os_name=OS_NAMES)

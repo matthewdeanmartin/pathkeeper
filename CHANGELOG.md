@@ -5,11 +5,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- `pathkeeper backups health` reports the last successful and automatic checks, retained dates, unreadable files, empty snapshots and missing Windows system PATHs. Checks count even when PATH is unchanged.
+
 ### Fixed
+- Continue tool discovery when an executable times out or emits undecodable version output.
+- Honor `PATHKEEPER_HOME` and isolate `--var` histories so compatibility tests cannot fill or prune the real PATH history. Reject restores across labeled variables. Older unlabeled backups still count as PATH, so review any old test snapshots before restoring.
+- Restore by list number selects the same snapshot as show and diff. Backups made in the same second are ordered by their recorded timestamps.
+- Preserve Windows helper variables and their references when deduplicating in the CLI and GUI. Apply the same cross-scope cleanup shown in the GUI preview.
+- Show duplicate removals in previews without reporting unrelated entries as reordered. Restore previews identify the selected file and changes to helper variables.
 - `pathkeeper backups list` works from a git clone, without the `pytable-formatter` package.
 - Duplicate detection treats PATH entries that differ only by quotes or trailing slashes as the same directory.
 
 ### Changed
+- The homepage sets a content security policy and suppresses referrer information.
 - README explains how to run from a git clone with only the standard library
 
 ## [0.1.4] - 2026-05-19

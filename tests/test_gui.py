@@ -7,6 +7,7 @@ so no real PATH is read or written.
 
 from __future__ import annotations
 
+import gc
 import logging
 from collections.abc import Generator
 from datetime import UTC, datetime
@@ -44,6 +45,8 @@ def root() -> Generator[_tk.Tk]:
         pytest.skip("No display available")
     yield r
     r.destroy()
+    # Run Tk variable finalizers on the owning thread before another worker starts.
+    gc.collect()
 
 
 def _fake_snapshot() -> PathSnapshot:

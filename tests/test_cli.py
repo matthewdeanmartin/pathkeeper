@@ -775,3 +775,88 @@ def test_schedule_install_permission_error_is_cleaned(
     error_output = capsys.readouterr().err
     assert exit_code == PermissionDeniedError.exit_code
     assert "ERROR: Access is denied." in error_output
+
+
+def test_numbered_restore_round_trip(
+    monkeypatch: MonkeyPatch, tmp_path: Path, capsys: CaptureFixture[str]
+) -> None:
+    adapter = StubAdapter(system=["system"], user=["first"])
+    monkeypatch.setattr(cli, "get_platform_adapter", lambda *_a: adapter)
+    monkeypatch.setattr(cli, "backups_home", lambda: tmp_path)
+    assert cli.run(["backup", "--tag", "manual"]) == 0
+    adapter.write_user_path(["second"])
+    assert cli.run(["backup", "--tag", "auto"]) == 0
+    capsys.readouterr()
+    assert cli.run(["restore", "2", "--dry-run"]) == 0
+    assert "_manual.json" in capsys.readouterr().out
+    assert adapter.read_user_path() == ["second"]
+    assert cli.main(["restore", "0", "--force"]) != 0
+    assert adapter.read_user_path() == ["second"]
+    assert cli.run(["restore", "2", "--force"]) == 0
+    assert adapter.read_user_path() == ["first"]
+    assert adapter.read_system_path() == ["system"]
+
+
+def test_all_scope_dedupe_preserves_helpers(
+    monkeypatch: MonkeyPatch, capsys: CaptureFixture[str]
+) -> None:
+    adapter = StubAdapter(
+        system=["%SYS%"],
+        user=["%TOOLS%", "%TOOLS%", "%SYS%"],
+        system_env={"SYS": r"C:\A;C:\B"},
+        user_env={"TOOLS": r"C:\C;C:\D"},
+    )
+    monkeypatch.setattr(cli, "get_platform_adapter", lambda *_a: adapter)
+    monkeypatch.setattr(cli, "normalized_os_name", lambda: "windows")
+    assert cli.run(["dedupe", "--dry-run"]) == 0
+    assert "- %TOOLS%" in capsys.readouterr().out
+    assert cli.run(["dedupe", "--force"]) == 0
+    assert adapter.read_user_path() == ["%TOOLS%"]
+    assert adapter.read_system_path() == ["%SYS%"]
+    assert adapter.read_user_environment() == {"TOOLS": r"C:\C;C:\D"}
+    assert adapter.read_system_environment() == {"SYS": r"C:\A;C:\B"}
+
+
+def test_health_records_skips_and_reports_bad_files(
+    monkeypatch: MonkeyPatch, tmp_path: Path, capsys: CaptureFixture[str]
+) -> None:
+    adapter = StubAdapter(system=[], user=["test"])
+    monkeypatch.setattr(cli, "get_platform_adapter", lambda *_a: adapter)
+    monkeypatch.setattr(cli, "normalized_os_name", lambda: "windows")
+    monkeypatch.setattr(cli, "backups_home", lambda: tmp_path)
+    assert cli.run(["backups", "health"]) == 1
+    assert cli.run(["backup"]) == 0
+    assert cli.run(["backup", "--tag", "auto", "--dry-run"]) == 0
+    assert not (tmp_path / ".last-auto-check").exists()
+    assert cli.run(["backup", "--tag", "auto"]) == 0
+    assert (tmp_path / ".last-auto-check").exists()
+    assert len(list(tmp_path.glob("*.json"))) == 1
+    (tmp_path / "broken.json").write_text("{", encoding="utf-8")
+    assert cli.run(["backups", "health"]) == 1
+    out = capsys.readouterr().out
+    assert "Coverage:" in out and "empty Windows system PATH" in out
+    assert "broken.json: unreadable" in out and "Readable snapshots: 1 of 2" in out
+
+
+def test_gui_dedupe_preserves_helpers(monkeypatch: MonkeyPatch) -> None:
+    pytest.importorskip("tkinter")
+    from pathkeeper import services
+    from pathkeeper.core.path_reader import read_snapshot
+    from pathkeeper.gui.app import DedupePanel
+
+    adapter = StubAdapter(
+        system=["%SYS%"],
+        user=["%SYS%", "%LOCAL_TOOLS%", "%LOCAL_TOOLS%"],
+        system_env={"SYS": "A;B"},
+        user_env={"LOCAL_TOOLS": "C;D"},
+    )
+    monkeypatch.setattr(
+        services,
+        "get_snapshot_and_adapter",
+        lambda: (read_snapshot(adapter), adapter, "windows"),
+    )
+    monkeypatch.setattr(services, "backup_now", lambda **_kwargs: None)
+    DedupePanel._do_apply("all")
+    assert adapter.read_user_path() == ["%LOCAL_TOOLS%"]
+    assert adapter.read_user_environment() == {"LOCAL_TOOLS": "C;D"}
+    assert adapter.read_system_environment() == {"SYS": "A;B"}

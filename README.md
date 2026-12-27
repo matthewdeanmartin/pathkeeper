@@ -81,6 +81,9 @@ pathkeeper backup --dry-run
 # List recent backups
 pathkeeper backups list
 
+# Check recent activity, historical coverage, and suspicious files
+pathkeeper backups health
+
 # Inspect a specific backup
 pathkeeper backups show          # pick interactively
 pathkeeper backups show 2        # backup #2 from the list
@@ -98,6 +101,23 @@ pathkeeper restore 2025-03-05T14-30-00 --dry-run  # preview
 pathkeeper restore 2025-03-05T14-30-00             # apply
 pathkeeper restore 2 --scope user                  # user PATH only
 ```
+
+**Backup health.** `pathkeeper backups health` reports the latest successful check
+and automatic check, including runs that skipped an unchanged snapshot. Tracking
+begins with the first backup check after upgrading. Coverage shows the oldest
+and newest readable snapshots in UTC. Gaps can mean PATH stayed unchanged.
+The command exits with status 1 if there are no readable snapshots, a file
+cannot be read, a snapshot is empty, or a Windows PATH has no system entries.
+Review warnings before restoring. The report never moves or deletes files.
+
+**Separate histories.** Set `PATHKEEPER_HOME` to override the default
+`~/.pathkeeper` data directory. Each alternate variable has its own history.
+For example, use `pathkeeper --var PATHX backups list` after
+`pathkeeper --var PATHX backup`. Older snapshots lack a variable label and
+are treated as PATH backups. If you used `--var` with older versions, review
+your history for test data before restoring. Move confirmed test files outside
+the backups directory. Use the full filename to pin a restore to a particular
+snapshot if new automatic backups may change the numbering.
 
 ### Clean up PATH
 
