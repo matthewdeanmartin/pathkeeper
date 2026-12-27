@@ -6,6 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Fixed
+- `pathkeeper backups list` works from a git clone, without the `pytable-formatter` package.
 - Duplicate detection treats PATH entries that differ only by quotes or trailing slashes as the same directory.
 
 ### Changed

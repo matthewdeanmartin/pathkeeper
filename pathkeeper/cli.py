@@ -706,10 +706,17 @@ def _recent_backups(*, limit: int = 20) -> list[BackupRecord]:
     return list_backups(backups_home())[:limit]
 
 
-def _render_backup_listing(records: list[BackupRecord], *, numbered: bool) -> None:
-    from pytable_formatter import Cell, Table
+def _plain_table(headers: list[str], rows: list[list[str]]) -> str:
+    """Line up columns with spaces, for when pytable_formatter isn't installed."""
+    cells = [[" ".join(cell.split()) for cell in row] for row in [headers, *rows]]
+    widths = [max(len(cell) for cell in column) for column in zip(*cells, strict=True)]
+    return "\n".join(
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip() for row in cells
+    )
 
-    headers: list[str | Cell] = [
+
+def _render_backup_listing(records: list[BackupRecord], *, numbered: bool) -> None:
+    headers = [
         "Backup",
         "Timestamp",
         "Tag",
@@ -722,9 +729,9 @@ def _render_backup_listing(records: list[BackupRecord], *, numbered: bool) -> No
     ]
     if numbered:
         headers.insert(0, "#")
-    rows: list[list[object | Cell]] = []
+    rows: list[list[str]] = []
     for index, record in enumerate(records, start=1):
-        row: list[object | Cell] = [
+        row = [
             record.source_file.name if record.source_file is not None else "<unsaved>",
             _format_backup_timestamp_utc(record.timestamp),
             record.tag,
@@ -738,6 +745,12 @@ def _render_backup_listing(records: list[BackupRecord], *, numbered: bool) -> No
         if numbered:
             row.insert(0, str(index))
         rows.append(row)
+    try:
+        from pytable_formatter import Table
+    except ImportError:
+        # Running from a git clone with no packages.
+        print(_plain_table(headers, rows))
+        return
     print(Table(headers=headers, data=rows, max_width=220).render())
 
 

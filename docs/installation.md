@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Python 3.14
+- Python 3.12 or newer
 - `uv`
 
 The repository also includes a `Makefile` for common development tasks.
@@ -12,7 +12,7 @@ The repository also includes a `Makefile` for common development tasks.
 ```bash
 git clone https://github.com/matthewdeanmartin/pathkeeper
 cd pathkeeper
-uv sync --python 3.14
+uv sync
 ```
 
 You can then run:

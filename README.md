@@ -26,8 +26,7 @@ python -m pathkeeper gui
 
 No git? Use **Code > Download ZIP** on GitHub, unzip it, and run the last command in that folder.
 
-The GUI, `doctor` and `backup` work this way. Commands that print a list of backups, such as `pathkeeper backups list`,
-need the `pytable-formatter` package, which `pipx` and `pip` install for you.
+`pipx` and `pip` also install packages for tidier tables and help. A clone works without them.
 
 ## Quick start
 

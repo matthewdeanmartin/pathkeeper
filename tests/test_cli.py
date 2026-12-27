@@ -296,6 +296,24 @@ def test_backups_list_prints_available_backups(
     assert "Before dedupe" in output
 
 
+def test_backups_list_works_without_pytable_formatter(
+    monkeypatch: MonkeyPatch, tmp_path: Path, capsys: CaptureFixture[str]
+) -> None:
+    _write_backup(
+        tmp_path / "2025-03-01T10-00-00_manual.json",
+        timestamp="2025-03-01T10:00:00Z",
+        tag="manual",
+        note="Two\nlines",
+    )
+    monkeypatch.setattr(cli, "backups_home", lambda: tmp_path)
+    monkeypatch.setitem(sys.modules, "pytable_formatter", None)
+    assert cli.run(["backups", "list"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1].startswith("#  Backup ")
+    assert lines[2].startswith("1  2025-03-01T10-00-00_manual.json  2025-03-01 10:00Z")
+    assert lines[2].endswith("Two lines")
+
+
 def test_backups_show_defaults_to_latest_backup(
     monkeypatch: MonkeyPatch, tmp_path: Path, capsys: CaptureFixture[str]
 ) -> None:
