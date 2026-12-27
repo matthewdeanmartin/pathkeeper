@@ -4,7 +4,7 @@ version = "0.1.4"
 description = "PATH backup, restore, and repair tool"
 readme = "README.md"
 authors = [{ name = "Matthew Martin", email = "matthewdeanmartin@gmail.com" }]
-keywords = ["path"]
+keywords = ["path", "environment-variables", "path-backup", "path-repair", "windows"]
 license = "MIT"
 requires-python = ">=3.12"
 classifiers = [
@@ -14,6 +14,7 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Topic :: System :: Systems Administration",
 ]
 dependencies = [
     "pytable-formatter>=0.1.1",
