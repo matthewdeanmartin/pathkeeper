@@ -14,6 +14,21 @@ pipx install pathkeeper
 
 Or any other global installation method.
 
+### Run from a git clone, without installing
+
+This needs only Python and tkinter: no pip, no virtual environment and no access to PyPI.
+
+```bash
+git clone https://github.com/matthewdeanmartin/pathkeeper.git
+cd pathkeeper
+python -m pathkeeper gui
+```
+
+No git? Use **Code > Download ZIP** on GitHub, unzip it, and run the last command in that folder.
+
+The GUI, `doctor` and `backup` work this way. Commands that print a list of backups, such as `pathkeeper backups list`,
+need the `pytable-formatter` package, which `pipx` and `pip` install for you.
+
 ## Quick start
 
 ```bash

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Duplicate detection treats PATH entries that differ only by quotes or trailing slashes as the same directory.
 
+### Changed
+- README explains how to run from a git clone with only the standard library
+
 ## [0.1.4] - 2026-05-19
 ### Added
 - Support `--var` flag for targeting variables other than PATH for test and dry run scenarios
