@@ -6,6 +6,8 @@
 variable. When a bad installer, shell tweak, or system tool mangles PATH, pathkeeper gives you a reliable way to
 recover.
 
+![Pathkeeper Doctor reporting one duplicate PATH entry and one missing directory alongside the suggested repairs](https://raw.githubusercontent.com/matthewdeanmartin/pathkeeper/main/docs/images/path-doctor.png)
+
 ## Installation
 
 ```bash
